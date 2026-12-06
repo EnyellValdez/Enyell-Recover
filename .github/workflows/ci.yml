@@ -57,3 +57,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --exclude enyell-recover-desktop --all-targets -- -D warnings
       - run: cargo test --workspace --exclude enyell-recover-desktop
+
+  rust-windows-arm64:
+    name: Rust (Windows on Arm build)
+    needs: frontend
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-dist
+          path: apps/desktop/dist
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: arm64
+      # Cross-compiled on an x64 runner: built, not run. The engine's tests run in the jobs above.
+      - run: cargo build --workspace --release --target aarch64-pc-windows-msvc

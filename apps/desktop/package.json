@@ -1,7 +1,7 @@
 {
   "name": "enyell-recover-desktop",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "ENYELL RECOVER 2026 desktop app. Created by Enyell Valdez, developed by ENYELL STUDIOS.",
   "license": "Apache-2.0",
   "type": "module",

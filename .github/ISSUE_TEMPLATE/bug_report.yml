@@ -1,0 +1,56 @@
+name: Bug report / Reportar un error
+description: Something does not work as it should. / Algo no funciona como debería.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach your recovered files or disk images: they may contain private data. / No adjuntes archivos recuperados ni imágenes de disco: pueden contener datos privados.
+
+        Security problems go to SECURITY.md, not here. / Los problemas de seguridad van por SECURITY.md, no aquí.
+  - type: input
+    id: version
+    attributes:
+      label: App version / Versión de la app
+      description: About page / Página Acerca de
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Versión de Windows
+      placeholder: "Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: What were you scanning? / ¿Qué estabas escaneando?
+      options:
+        - Internal SSD / SSD interno
+        - Internal hard disk (HDD) / Disco duro interno
+        - USB stick or external drive / USB o disco externo
+        - Memory card / Tarjeta de memoria
+        - Disk image / Imagen de disco
+        - Not related to a scan / No tiene que ver con un escaneo
+    validations:
+      required: true
+  - type: input
+    id: filesystem
+    attributes:
+      label: File system / Sistema de archivos
+      placeholder: "NTFS, FAT32, exFAT…"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ¿Qué pasó y qué esperabas?
+      description: Steps to get there, step by step. / Los pasos para llegar ahí.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Registro
+      description: Reports and logs > copy the lines around the error. / Reportes y registros > copia las líneas alrededor del error.
+      render: text

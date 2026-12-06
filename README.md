@@ -12,7 +12,27 @@ ENYELL RECOVER is an open-source data-recovery tool for Windows 10/11, written i
 
 > ⚠️ **No recovery tool can promise to recover everything.** Overwritten data, TRIM on SSDs, encryption (e.g. BitLocker) and physical damage can make files unrecoverable. Stop using the affected drive immediately and never recover files onto the same drive.
 
-## Status — v0.9.0
+## Download
+
+**[Download the latest version](https://github.com/EnyellValdez/Enyell-Recover/releases/latest)** for Windows 10 or 11, then run the installer:
+
+* `ENYELL.RECOVER.2026_…_x64-setup.exe` for most PCs (Intel / AMD);
+* `ENYELL.RECOVER.2026_…_arm64-setup.exe` for Windows on Arm PCs (Snapdragon).
+
+The `.msi` files are the same app for managed installs. The app starts as administrator, because reading drives sector by sector needs it, and installed copies update themselves (Settings > Updates).
+
+> Windows may show **"Windows protected your PC"**: the installer does not carry a code-signing certificate yet. Choose **More info**, then **Run anyway**. The installers are built from this repository by the [release workflow](.github/workflows/release.yml) and updates are verified with the project key before they are installed.
+
+<p align="center"><img src="docs/screenshots/results.png" width="820" alt="Results of a scan: deleted files with their state and the destination panel"></p>
+
+## Privacy
+
+* No account, no telemetry, no ads. Nothing about your files or drives leaves your PC.
+* The only connection the app makes on its own is the update check against this repository's releases on GitHub at start-up; turn it off in Settings. Links (source code, issues) open in your browser only when you click them.
+* If WebView2 is missing (older Windows 10), the installer downloads it from Microsoft.
+* The history of scans stays in `%LOCALAPPDATA%EnyellRecover`; recovered files go only to the folder you choose, never to the drive they came from.
+
+## Status — v1.0.0
 
 | Component | State |
 |---|---|
@@ -27,8 +47,10 @@ ENYELL RECOVER is an open-source data-recovery tool for Windows 10/11, written i
 | Declarative signature plugins | ✅ tested |
 | SQLite history, resumable sessions, HTML / CSV / JSON reports | ✅ tested |
 | Desktop app (Tauri 2 + React), Spanish / English | ✅ builds, UI tests pass |
-| In-app updates from GitHub releases, verified with the project signing key | ✅ built; active from the first published release |
-| Signed installer, published recovery metrics | 🚧 1.0, see [ROADMAP](ROADMAP.md) |
+| Recycle Bin recovery (original names and folders from `$I` records) | ✅ lab-tested |
+| Disk health: NVMe SMART log (wear, spare, temperature, integrity errors), failure prediction | ✅ tested on this PC's drives |
+| Installers for x64 and ARM64 published by CI; in-app updates verified with the project signing key | ✅ |
+| Code-signing certificate (no SmartScreen warning), published recovery rates on large and fragmented volumes | 🚧 see [ROADMAP](ROADMAP.md) |
 
 Carving formats: JPEG, PNG, GIF, BMP, TIFF and camera RAW (CR2, DNG, NEF, ARW, PEF), PSD/PSB, PDF, ZIP family (DOCX, XLSX, PPTX, EPUB, JAR, APK), RAR 4/5, 7z, WAV, AVI, WebP, MP3, FLAC, MP4/MOV/M4A/HEIC/AVIF/CR3/3GP, MKV/WebM, SQLite, PE (EXE/DLL/SYS), ELF.
 
@@ -51,7 +73,7 @@ cargo build --release -p er-cli
 
 Drives (`disk:N`) and volumes (`X:`) need an elevated prompt; disk images do not. Run `enyell-recover <command> --help` for every option.
 
-Desktop app:
+Desktop app from source:
 
 ```powershell
 cd apps\desktop

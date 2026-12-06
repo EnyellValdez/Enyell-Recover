@@ -1,10 +1,11 @@
 # Publishes a signed Windows release when a version tag (v1.2.3) is pushed.
 #
-# The release carries the installers and latest.json. Installed copies of the app read
-# https://github.com/EnyellValdez/Enyell-Recover/releases/latest/download/latest.json at
-# start-up, so publishing a release here is what makes them offer the update.
+# The release carries the installers (x64 and ARM64) and latest.json. Installed copies of the
+# app read https://github.com/EnyellValdez/Enyell-Recover/releases/latest/download/latest.json
+# at start-up, so publishing a release here is what makes them offer the update.
 #
-# Required repository secrets (Settings > Secrets and variables > Actions):
+# Required repository secrets (Settings > Secrets and variables > Actions), set them with
+# scripts/set-release-secrets.ps1:
 #   TAURI_SIGNING_PRIVATE_KEY           contents of enyell-recover.key
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
 # Without them the build fails rather than publishing an update the app would reject.
@@ -19,8 +20,8 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build and publish (Windows)
+  x64:
+    name: Build and publish (Windows x64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +33,16 @@ jobs:
           conf=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
           if [ "$tag" != "$conf" ]; then
             echo "::error::Tag v$tag does not match tauri.conf.json version $conf. Run: node scripts/set-version.mjs $tag"
+            exit 1
+          fi
+
+      - name: Signing key must be configured
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY is not set. Run scripts/set-release-secrets.ps1."
             exit 1
           fi
 
@@ -57,7 +68,49 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
           releaseName: ENYELL RECOVER ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md for what changed in this version.
+          releaseBody: |
+            Download the installer for your PC below: `x64-setup.exe` for most PCs, `arm64-setup.exe` for Windows on Arm. Installed copies update themselves.
+
+            Windows may show "Windows protected your PC" because the installer does not carry a code-signing certificate yet: choose "More info", then "Run anyway". The app needs administrator rights to read drives.
+
+            What changed: see CHANGELOG.md.
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
+
+  # Runs after x64 so both add their files to one release and one latest.json. If this job
+  # fails, the x64 release stays published.
+  arm64:
+    name: Build and publish (Windows ARM64)
+    needs: x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: arm64
+
+      - run: npm ci
+        working-directory: apps/desktop
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: ENYELL RECOVER ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --target aarch64-pc-windows-msvc

@@ -16,4 +16,4 @@ affected version and, if possible, a minimal disk image that reproduces the prob
 
 ## Supported versions
 
-Only the latest released version receives security fixes until 1.0.
+Only the latest released version receives security fixes; installed copies update themselves.

@@ -1037,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "enyell-recover-desktop"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "er-carver",
@@ -1067,7 +1067,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "er-carver"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "crc32fast",
  "er-core",
@@ -1080,7 +1080,7 @@ dependencies = [
 
 [[package]]
 name = "er-cli"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -1097,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "er-core"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "hex",
  "memchr",
@@ -1110,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "er-device"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "er-core",
  "serde",
@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "er-fs"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "er-carver",
  "er-core",
@@ -1133,7 +1133,7 @@ dependencies = [
 
 [[package]]
 name = "er-imaging"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "er-core",
  "hex",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "er-partition"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "crc32fast",
  "er-core",
@@ -1154,7 +1154,7 @@ dependencies = [
 
 [[package]]
 name = "er-store"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "rusqlite",
  "serde",

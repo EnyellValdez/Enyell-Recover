@@ -39,9 +39,10 @@ Installed copies check `https://github.com/EnyellValdez/Enyell-Recover/releases/
 One-time setup, done by the repository owner:
 
 ```powershell
-gh secret set TAURI_SIGNING_PRIVATE_KEY --repo EnyellValdez/Enyell-Recover < "$env:USERPROFILE\.tauri\enyell-recover.key"
-gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo EnyellValdez/Enyell-Recover < "$env:USERPROFILE\.tauri\enyell-recover.password.txt"
+powershell -ExecutionPolicy Bypass -File scripts\set-release-secrets.ps1
 ```
+
+It signs in to GitHub with the GitHub CLI if needed and sets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from `%USERPROFILE%\.tauri`, without printing them.
 
 Keep a backup of `%USERPROFILE%\.tauri\enyell-recover.key` and its password outside this PC. If the key is lost, installed copies can no longer be updated and users have to reinstall by hand. Never commit it.
 
@@ -54,7 +55,17 @@ git tag v1.0.0
 git push origin main v1.0.0
 ```
 
-The `Release` workflow (`.github/workflows/release.yml`) refuses a tag that does not match the version in the files, runs the tests, builds and signs the NSIS and MSI installers and publishes the release with `latest.json`. From that moment, installed copies offer the update.
+The `Release` workflow (`.github/workflows/release.yml`) refuses a tag that does not match the version in the files, runs the tests, builds and signs the x64 NSIS and MSI installers and publishes the release with `latest.json`; a second job then adds the ARM64 installers to the same release. ARM64 is cross-compiled on the x64 runner, and the CI workflow builds it on every push so a break shows up before a release. From that moment, installed copies offer the update.
+
+### Code signing (Authenticode)
+
+The updater signature protects updates; it does not tell Windows who published the installer, so SmartScreen shows "Windows protected your PC" until the installer carries an Authenticode signature. Since 2023 code-signing keys must live in a hardware module or a cloud signing service, so a `.pfx` file in a repository secret is no longer an option. Choices for this project:
+
+* **SignPath Foundation**: free for open-source projects. Apply at signpath.org; once accepted, their GitHub action signs the installers after the build step.
+* **Azure Trusted Signing**: monthly fee and identity validation, open to individuals only in some countries. `bundle.windows.signCommand` in `tauri.conf.json` calls `trusted-signing-cli` during the build.
+* **Certum Open Source Code Signing**: yearly fee and identity check; the key stays on a card or in their SimplySign cloud, so signing runs on the owner's PC and releases are uploaded by hand.
+
+SmartScreen also builds reputation per certificate, so the warning fades as more people install signed releases.
 
 ### Test lab
 

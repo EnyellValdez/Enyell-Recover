@@ -4,7 +4,12 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-06
+
+First public release: installers for Windows 10 and 11 on x64 and ARM64, published on GitHub with updates the app installs itself.
+
 ### Added
+- Installers for ARM64 PCs (Windows on Arm) next to the x64 ones, built and published by the release workflow.
 - In-app updates: the app checks the project's GitHub releases at start-up (can be turned off in Settings), shows a bar when a new version exists and installs it only if its signature matches the project key. A scan in progress blocks the update.
 - `Release` workflow: pushing a `v*` tag builds, signs and publishes the Windows installers with `latest.json`. `scripts/set-version.mjs` sets the version in every file that declares it.
 - About: buttons to the source code and the issue tracker on GitHub (`EnyellValdez/Enyell-Recover`).

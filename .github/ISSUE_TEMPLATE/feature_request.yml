@@ -1,0 +1,16 @@
+name: Suggestion / Sugerencia
+description: A file format, a feature or an improvement. / Un formato de archivo, una función o una mejora.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to do? / ¿Qué necesitas hacer?
+      description: The situation, not only the solution. / La situación, no solo la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: File format (if any) / Formato de archivo (si aplica)
+      description: Extension, program that creates it, and a link to its specification if you know one. / Extensión, programa que lo crea y enlace a su especificación si la conoces.

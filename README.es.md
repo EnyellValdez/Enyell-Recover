@@ -12,7 +12,27 @@ ENYELL RECOVER es una herramienta de recuperación de datos de código abierto p
 
 > ⚠️ **Ninguna herramienta puede prometer recuperarlo todo.** Los datos sobrescritos, el TRIM de los SSD, el cifrado (p. ej. BitLocker) y los daños físicos pueden hacer que un archivo sea irrecuperable. Deja de usar la unidad afectada de inmediato y nunca recuperes archivos en la misma unidad.
 
-## Estado — v0.9.0
+## Descargar
+
+**[Descarga la última versión](https://github.com/EnyellValdez/Enyell-Recover/releases/latest)** para Windows 10 u 11 y ejecuta el instalador:
+
+* `ENYELL.RECOVER.2026_…_x64-setup.exe` para la mayoría de los PC (Intel / AMD);
+* `ENYELL.RECOVER.2026_…_arm64-setup.exe` para PC con Windows on Arm (Snapdragon).
+
+Los archivos `.msi` son la misma aplicación para instalaciones administradas. La app se abre como administrador, porque leer unidades sector a sector lo necesita, y las copias instaladas se actualizan solas (Configuración > Actualizaciones).
+
+> Windows puede mostrar **"Windows protegió su PC"**: el instalador todavía no lleva certificado de firma de código. Elige **Más información** y luego **Ejecutar de todas formas**. Los instaladores se compilan desde este repositorio con el [flujo de publicación](.github/workflows/release.yml) y las actualizaciones se verifican con la clave del proyecto antes de instalarse.
+
+<p align="center"><img src="docs/screenshots/results.png" width="820" alt="Resultados de un escaneo: archivos eliminados con su estado y el panel de destino"></p>
+
+## Privacidad
+
+* Sin cuenta, sin telemetría, sin anuncios. Nada sobre tus archivos o tus unidades sale de tu PC.
+* La única conexión que la app hace por su cuenta es buscar actualizaciones en las versiones de este repositorio en GitHub al abrirse; puedes desactivarla en Configuración. Los enlaces (código fuente, reportar un problema) se abren en tu navegador solo cuando haces clic.
+* Si falta WebView2 (Windows 10 antiguos), el instalador lo descarga de Microsoft.
+* El historial de escaneos se guarda en `%LOCALAPPDATA%EnyellRecover`; los archivos recuperados van solo a la carpeta que elijas, nunca a la unidad de la que salen.
+
+## Estado — v1.0.0
 
 | Componente | Estado |
 |---|---|
@@ -27,8 +47,10 @@ ENYELL RECOVER es una herramienta de recuperación de datos de código abierto p
 | Plugins declarativos de firmas | ✅ probado |
 | Historial SQLite, sesiones reanudables, informes HTML / CSV / JSON | ✅ probado |
 | Aplicación de escritorio (Tauri 2 + React), español / inglés | ✅ compila, pruebas de interfaz superadas |
-| Actualizaciones dentro de la app desde las versiones de GitHub, verificadas con la clave del proyecto | ✅ listo; activo desde la primera versión publicada |
-| Instalador firmado, métricas de recuperación publicadas | 🚧 1.0, ver [ROADMAP](ROADMAP.md) |
+| Recuperación de la Papelera de reciclaje (nombres y carpetas originales desde los registros `$I`) | ✅ probado en laboratorio |
+| Salud del disco: registro SMART de NVMe (desgaste, reserva, temperatura, errores de integridad), predicción de fallos | ✅ probado en los discos de este equipo |
+| Instaladores x64 y ARM64 publicados por CI; actualizaciones verificadas con la clave del proyecto | ✅ |
+| Certificado de firma de código (sin aviso de SmartScreen), tasas de recuperación publicadas en volúmenes grandes y fragmentados | 🚧 ver [ROADMAP](ROADMAP.md) |
 
 Formatos de carving: JPEG, PNG, GIF, BMP, TIFF y RAW de cámara (CR2, DNG, NEF, ARW, PEF), PSD/PSB, PDF, familia ZIP (DOCX, XLSX, PPTX, EPUB, JAR, APK), RAR 4/5, 7z, WAV, AVI, WebP, MP3, FLAC, MP4/MOV/M4A/HEIC/AVIF/CR3/3GP, MKV/WebM, SQLite, PE (EXE/DLL/SYS), ELF.
 
@@ -51,7 +73,7 @@ cargo build --release -p er-cli
 
 Los discos (`disk:N`) y volúmenes (`X:`) necesitan una consola con permisos de administrador; las imágenes de disco no. Usa `enyell-recover <comando> --help` para ver todas las opciones.
 
-Aplicación de escritorio:
+Aplicación de escritorio desde el código fuente:
 
 ```powershell
 cd apps\desktop

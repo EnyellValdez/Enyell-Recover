@@ -19,7 +19,7 @@ async function withEngine(page: Page, lang: "es" | "en") {
         app_info: () => ({
           product: "ENYELL RECOVER 2026",
           tagline: "Advanced Data Recovery Engine",
-          version: "0.9.0",
+          version: "1.0.0",
           creator: "Enyell Valdez",
           company: "ENYELL STUDIOS",
           license: "Apache-2.0",

@@ -1,6 +1,6 @@
 # Development log — ENYELL RECOVER 2026
 
-Last update: 2026-12-06 · v0.9.0
+Last update: 2026-12-06 · v1.0.0
 
 ## Environment (dev machine)
 
@@ -11,20 +11,20 @@ Windows 10 Home 19045 x64 · 32 GB RAM · Rust stable (MSVC) · VS 2022 Build To
 | Area | What | Tests |
 |---|---|---|
 | er-core | read-only `BlockSource`, `ImageFile`, `SliceSource`, `StreamReader`, `Control` (pause / resume / cancel), SHA-256, `SafeOutputDir` | 11 unit tests |
-| er-device | drive and volume enumeration, SSD / TRIM, removable, aligned reads, elevation check | 4 unit tests + `enyell-recover system` on this PC |
+| er-device | drive and volume enumeration, SSD / TRIM, removable, aligned reads, elevation check, NVMe SMART / health log | 5 unit tests + `enyell-recover system` on this PC's two NVMe drives |
 | er-partition | MBR + EBR, GPT (+backup), superfloppy, FS detection, lost partitions | 13 tests |
 | er-fs | NTFS, FAT12/16/32, exFAT engines | 6 unit tests + 5 whole-volume lab tests on Windows-formatted images (below) |
 | er-imaging | imaging with bad-sector map, resume, SHA-256 verify | 3 tests (including simulated unreadable sectors and an interrupted run) |
 | er-carver | 30+ structural parsers, fragments, PNG two-piece repair, JPEG restart check, plugins | 6 unit + 9 lab + 10 format tests |
-| er-store | migrations, sessions, items, queries, stats, CSV / HTML export | 6 tests |
+| er-store | migrations, sessions, items, item locators (recovery from the history), Recycle Bin filter, queries, stats, CSV / HTML export | 8 tests |
 | er-cli | 12 commands, history, Ctrl+C, same-disk destination refused | end-to-end runs below |
-| desktop app | Tauri backend + React UI (17 pages, ES / EN) | 1 Rust test, 11 Vitest tests, Playwright smoke test |
+| desktop app | Tauri backend + React UI (18 pages, ES / EN), own title bar, Recycle Bin, disk health verdicts, in-app updates | 3 Rust tests, 15 Vitest tests, 3 Playwright tests |
 
 ## Test results
 
-* `cargo test --workspace`: **74 passed, 0 failed**.
+* `cargo test --workspace`: **81 passed, 0 failed**.
 * `cargo clippy --workspace --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean.
-* Desktop UI: `tsc --noEmit` and `vite build` clean; Vitest 11/11; Playwright smoke test (shell, navigation, language switch) 1/1 in Microsoft Edge.
+* Desktop UI: `tsc --noEmit` and `vite build` clean; Vitest 15/15; Playwright 3/3 in Microsoft Edge (shell and language switch, every page with real engine data, empty volume pointing at the other partitions of a USB stick).
 * The desktop executable starts and opens its window (`ENYELL RECOVER 2026`).
 * False positives: byte-level scan of 16 MiB of random data → **0** results.
 * **Real files, carving (0.1):** 9 real files from this PC in a raw image with noise → 9/9 byte-identical by SHA-256, ~960 MiB/s in release mode.
@@ -37,12 +37,13 @@ Windows 10 Home 19045 x64 · 32 GB RAM · Rust stable (MSVC) · VS 2022 Build To
   * exFAT: **9/9**.
   * Quick-formatted drive with TRIM (the Windows default): the old data was zeroed during the format; the engine correctly reports nothing and invents nothing.
   * Quick-formatted drive without TRIM (USB stick, hard disk): **7/7** structured files carved back byte-identical after the new NTFS metadata (3.4 MiB) was written over the old FAT32 volume. Windows zeroes a virtual disk when formatting it even with `DisableDeleteNotify = 1`, so this case is composed from the real FAT32 image plus the real blocks a quick format writes; which files survive is decided by the FAT32 engine, not assumed.
+* **Real drives (2026-12-06):** a USB stick made bootable by Rufus (NTFS + small FAT partition): a text file deleted from the FAT partition was found and recovered intact; the NTFS partition, where nothing had been written, correctly showed nothing. Files emptied from the Recycle Bin on this PC's NVMe SSDs (TRIM on): their MFT records had been reused and no deleted `$Recycle.Bin` entry remained, so the engine reported nothing and invented nothing.
 * **CLI end-to-end:** carving with a plugin (4/4 byte-identical), image creation and verification, history and HTML report.
 
 ## Pending
 
 1. Larger, fragmented and partly overwritten volumes (including a formatted volume where the new metadata lands on old files) before publishing recovery rates.
-2. Signed installer and CI releases (x64 + ARM64).
+2. Authenticode code-signing certificate for the installers (options in [BUILDING.md](BUILDING.md#code-signing-authenticode)). Releases for x64 and ARM64 are built and published by CI; the ARM64 build is checked on every push but has not been run on Arm hardware yet.
 3. ReFS recovery; executable plugins in a separate sandboxed process.
 
 ## Known limitations

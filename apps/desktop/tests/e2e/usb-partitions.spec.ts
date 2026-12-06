@@ -39,7 +39,7 @@ test("an empty volume points at the other partitions of the same drive", async (
     const started: unknown[] = [];
     (window as any).__started = started;
     const answers: Record<string, (a: Record<string, any>) => unknown> = {
-      app_info: () => ({ product: "ENYELL RECOVER 2026", version: "0.9.0", creator: "Enyell Valdez", company: "ENYELL STUDIOS", license: "Apache-2.0" }),
+      app_info: () => ({ product: "ENYELL RECOVER 2026", version: "1.0.0", creator: "Enyell Valdez", company: "ENYELL STUDIOS", license: "Apache-2.0" }),
       system_info: () => ({
         capabilities: { os: "Windows 10", arch: "x86_64", elevated: true, support: "tested", raw_device_access: true, notes: [] },
         devices: [

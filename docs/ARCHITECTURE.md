@@ -14,7 +14,7 @@
 
 ```
 enyell-recover/
-├─ Cargo.toml                 # Rust workspace (version 0.9.0)
+├─ Cargo.toml                 # Rust workspace (version 1.0.0)
 ├─ crates/
 │  ├─ er-core/                # BlockSource, StreamReader, Control (pause/resume/cancel), hashing, SafeOutputDir
 │  ├─ er-device/              # Windows drives & volumes (IOCTL), SSD/TRIM, sector-aligned read-only access
