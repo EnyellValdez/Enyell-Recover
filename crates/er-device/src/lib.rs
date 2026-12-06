@@ -55,10 +55,71 @@ pub struct DeviceInfo {
     pub ssd: Option<bool>,
     /// TRIM enabled: deleted data on SSDs is usually erased quickly.
     pub trim: Option<bool>,
-    /// Drive's own failure prediction (SMART summary), when the driver supports it.
+    /// Drive's own failure prediction (SMART summary), when the driver supports it. For NVMe
+    /// drives that do not answer the generic query it comes from the health log's critical
+    /// warning (spare, reliability, read-only).
     pub failure_predicted: Option<bool>,
+    /// NVMe SMART / health information log (page 02h), when the drive gives it.
+    pub health: Option<NvmeHealth>,
     pub volumes: Vec<VolumeInfo>,
     pub contains_system: bool,
+}
+
+/// What an NVMe drive reports about itself in its SMART / health information log
+/// (NVM Express base specification, log page 02h). Read with a query; nothing is sent to the
+/// drive that changes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NvmeHealth {
+    /// Critical warning bits: 0 spare below threshold, 1 temperature, 2 reliability degraded,
+    /// 3 read-only, 4 volatile backup failed.
+    pub critical_warning: u8,
+    pub temperature_c: i32,
+    /// Remaining spare capacity, percent.
+    pub available_spare: u8,
+    pub spare_threshold: u8,
+    /// Estimated life used, percent (can exceed 100).
+    pub percentage_used: u8,
+    pub data_read_bytes: u64,
+    pub data_written_bytes: u64,
+    pub power_on_hours: u64,
+    pub power_cycles: u64,
+    pub unsafe_shutdowns: u64,
+    pub media_errors: u64,
+    pub error_log_entries: u64,
+}
+
+impl NvmeHealth {
+    /// Decodes the 512-byte health log page. `None` if it is too short or empty.
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        if b.len() < 192 || b[..192].iter().all(|&x| x == 0) {
+            return None;
+        }
+        // 128-bit counters; the low 64 bits are more than any real drive reaches.
+        let u = |o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+        // Data units are thousands of 512-byte blocks.
+        let units = |o: usize| u(o).saturating_mul(512_000);
+        let kelvin = u16::from_le_bytes([b[1], b[2]]) as i32;
+        Some(Self {
+            critical_warning: b[0],
+            temperature_c: if kelvin > 0 { kelvin - 273 } else { 0 },
+            available_spare: b[3],
+            spare_threshold: b[4],
+            percentage_used: b[5],
+            data_read_bytes: units(32),
+            data_written_bytes: units(48),
+            power_cycles: u(112),
+            power_on_hours: u(128),
+            unsafe_shutdowns: u(144),
+            media_errors: u(160),
+            error_log_entries: u(176),
+        })
+    }
+
+    /// The drive says it is failing or worn out: spare below threshold, reliability degraded
+    /// or switched to read-only. A temperature warning alone is not a failure.
+    pub fn failing(&self) -> bool {
+        self.critical_warning & 0b1101 != 0
+    }
 }
 
 impl DeviceInfo {
@@ -257,6 +318,43 @@ mod tests {
             SourceSpec::parse(r"D:\images\usb.img"),
             SourceSpec::Image(r"D:\images\usb.img".into())
         );
+    }
+
+    /// A health log page laid out as the NVMe specification says.
+    #[test]
+    fn decodes_the_nvme_health_log() {
+        let mut p = [0u8; 512];
+        p[0] = 0b0100; // reliability degraded
+        p[1..3].copy_from_slice(&311u16.to_le_bytes()); // 311 K = 38 °C
+        p[3] = 97;
+        p[4] = 10;
+        p[5] = 4;
+        p[32..40].copy_from_slice(&2_000u64.to_le_bytes());
+        p[48..56].copy_from_slice(&1_000u64.to_le_bytes());
+        p[112..120].copy_from_slice(&850u64.to_le_bytes());
+        p[128..136].copy_from_slice(&1_234u64.to_le_bytes());
+        p[144..152].copy_from_slice(&41u64.to_le_bytes());
+        p[160..168].copy_from_slice(&3u64.to_le_bytes());
+        p[176..184].copy_from_slice(&12u64.to_le_bytes());
+        let h = NvmeHealth::decode(&p).unwrap();
+        assert_eq!(h.temperature_c, 38);
+        assert_eq!(
+            (h.available_spare, h.spare_threshold, h.percentage_used),
+            (97, 10, 4)
+        );
+        assert_eq!(h.data_read_bytes, 1_024_000_000);
+        assert_eq!(h.data_written_bytes, 512_000_000);
+        assert_eq!(
+            (h.power_cycles, h.power_on_hours, h.unsafe_shutdowns),
+            (850, 1_234, 41)
+        );
+        assert_eq!((h.media_errors, h.error_log_entries), (3, 12));
+        assert!(h.failing());
+
+        p[0] = 0b0010; // temperature only
+        assert!(!NvmeHealth::decode(&p).unwrap().failing());
+        assert_eq!(NvmeHealth::decode(&[0u8; 512]), None);
+        assert_eq!(NvmeHealth::decode(&[1u8; 100]), None);
     }
 
     #[test]

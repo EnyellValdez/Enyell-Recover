@@ -14,3 +14,8 @@ lab/images/
 *.key
 *.password.txt
 .claude/
+
+# Stray downloads in the project root are never part of the repository
+/*.exe
+/*.winmd
+/*.msi

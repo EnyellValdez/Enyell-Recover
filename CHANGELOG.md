@@ -17,14 +17,17 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 - Recycle Bin page: pick a drive and the app looks for the files emptied from its Recycle Bin and lists them under their original names; results can be filtered to "Recycle Bin only".
 - Own title bar: the Windows title bar is gone; minimize, maximize and close are drawn inside the app.
 - The installed app always runs as administrator (release builds carry a `requireAdministrator` manifest; development builds do not).
+- Disk health reads the SMART / health log of NVMe drives (life used, spare, temperature, integrity errors, power-on hours, data written and read, unsafe shutdowns) with a read-only query, and gives each drive a verdict: Healthy, Needs attention, Failing or No data, with the reasons. NVMe drives that do not answer the Windows failure-prediction query now get it from their critical warning.
 
 ### Changed
+- Disk health: the TRIM note is about recovering deleted files, not about the condition of the drive; it is now a separate line under the verdict instead of a warning sign.
 - Redesigned interface: warm neutrals on graphite, blue only for actions, cyan only for a scan in progress; content separated by space and rules instead of boxes; Chivo and Chivo Mono (mono only for measured values).
 
 ### Fixed
 - Deleted files whose data reads as zeros (erased by TRIM on SSDs, or wiped) were shown as Good; they are now marked Overwritten with a note, in the app and the CLI.
 - Files found in the Recycle Bin were listed under their `$R…` name; they now show their original name, extension and category.
 - The source link pointed to a repository that does not exist.
+- NVMe serial numbers were shown with a trailing period.
 - A volume with no deleted files now says so and offers to search the drive's other partitions or the whole drive. Bootable USB sticks have two partitions, and files deleted from the small one did not show up when the big one was scanned.
 - Installer: the welcome and finish titles use three lines, so "ENYELL RECOVER 2026" is no longer cut off.
 

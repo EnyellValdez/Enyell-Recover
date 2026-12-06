@@ -112,6 +112,53 @@ fn query_property(f: &File, property_id: u32, out_len: usize) -> Option<Vec<u8>>
     ioctl(f, IOCTL_STORAGE_QUERY_PROPERTY, &q, out_len)
 }
 
+/// NVMe SMART / health log (page 02h) through `IOCTL_STORAGE_QUERY_PROPERTY` with
+/// `StorageDeviceProtocolSpecificProperty`: a query, it sends nothing that changes the drive.
+/// Some drivers answer it on a query-only handle; others need read access (administrator).
+fn nvme_health(path: &str, query: &File) -> Option<crate::NvmeHealth> {
+    const STORAGE_DEVICE_PROTOCOL_SPECIFIC_PROPERTY: u32 = 50;
+    const PROTOCOL_TYPE_NVME: u32 = 3;
+    const NVME_DATA_TYPE_LOG_PAGE: u32 = 2;
+    const NVME_LOG_PAGE_HEALTH_INFO: u32 = 2;
+    const SPECIFIC_DATA_LEN: usize = 40; // STORAGE_PROTOCOL_SPECIFIC_DATA
+    const LOG_LEN: usize = 512;
+
+    // STORAGE_PROPERTY_QUERY { PropertyId, QueryType, AdditionalParameters: STORAGE_PROTOCOL_SPECIFIC_DATA }
+    let mut q = vec![0u8; 8 + SPECIFIC_DATA_LEN + LOG_LEN];
+    let mut put = |o: usize, v: u32| q[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    put(0, STORAGE_DEVICE_PROTOCOL_SPECIFIC_PROPERTY);
+    put(4, 0); // PropertyStandardQuery
+    put(8, PROTOCOL_TYPE_NVME);
+    put(12, NVME_DATA_TYPE_LOG_PAGE);
+    put(16, NVME_LOG_PAGE_HEALTH_INFO);
+    put(24, SPECIFIC_DATA_LEN as u32); // ProtocolDataOffset
+    put(28, LOG_LEN as u32); // ProtocolDataLength
+
+    let ask = |f: &File| -> Option<crate::NvmeHealth> {
+        // STORAGE_PROTOCOL_DATA_DESCRIPTOR { Version, Size, ProtocolSpecificData }
+        let d = ioctl(f, IOCTL_STORAGE_QUERY_PROPERTY, &q, q.len())?;
+        let off = rd_u32(&d, 8 + 16)? as usize;
+        let len = rd_u32(&d, 8 + 20)? as usize;
+        let start = 8 + off;
+        crate::NvmeHealth::decode(d.get(start..start + len.min(LOG_LEN))?)
+    };
+    ask(query).or_else(|| {
+        const GENERIC_READ: u32 = 0x8000_0000;
+        let f = OpenOptions::new()
+            .access_mode(GENERIC_READ)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(path)
+            .ok()?;
+        ask(&f)
+    })
+}
+
+/// Windows reports some serial numbers (NVMe EUI-64) with a trailing period.
+fn clean_serial(s: String) -> Option<String> {
+    let t = s.trim().trim_end_matches('.').trim().to_string();
+    (!t.is_empty()).then_some(t)
+}
+
 pub fn list_devices() -> Vec<DeviceInfo> {
     let volumes = list_volumes();
     let mut out = vec![];
@@ -130,7 +177,9 @@ pub fn list_devices() -> Vec<DeviceInfo> {
             vendor = rd_u32(&d, 12).and_then(|o| c_string(&d, o));
             model = rd_u32(&d, 16).and_then(|o| c_string(&d, o));
             revision = rd_u32(&d, 20).and_then(|o| c_string(&d, o));
-            serial = rd_u32(&d, 24).and_then(|o| c_string(&d, o));
+            serial = rd_u32(&d, 24)
+                .and_then(|o| c_string(&d, o))
+                .and_then(clean_serial);
             bus = bus_name(rd_u32(&d, 28).unwrap_or(0)).to_string();
         }
         let ssd = query_property(&f, 7, 12).and_then(|d| d.get(8).map(|&s| s == 0));
@@ -138,6 +187,8 @@ pub fn list_devices() -> Vec<DeviceInfo> {
         let failure_predicted = ioctl(&f, IOCTL_STORAGE_PREDICT_FAILURE, &[], 516)
             .and_then(|d| rd_u32(&d, 0))
             .map(|v| v != 0);
+        let health = (bus == "NVMe").then(|| nvme_health(&path, &f)).flatten();
+        let failure_predicted = failure_predicted.or(health.as_ref().map(|h| h.failing()));
         let vols: Vec<VolumeInfo> = volumes
             .iter()
             .filter(|v| v.disk_number == Some(i))
@@ -157,6 +208,7 @@ pub fn list_devices() -> Vec<DeviceInfo> {
             ssd,
             trim,
             failure_predicted,
+            health,
             contains_system: vols.iter().any(|v| v.is_system),
             volumes: vols,
         });

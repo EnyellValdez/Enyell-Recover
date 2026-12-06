@@ -4,6 +4,7 @@ import { useApp } from "../lib/app";
 import { useCommand, useTask } from "../lib/hooks";
 import { bytes, date, duration, eta, number, percent, rate } from "../lib/format";
 import { useI18n, type Key } from "../i18n";
+import { driveHealth, type Verdict } from "../lib/health";
 import { Button, CopyText, Empty, ErrorText, Field, KV, Meta, Mono, Notice, PageHeader, Panel, Progress, Quality, Section, inputCls } from "../components/ui";
 
 /** A source picker shared by the tools: volume letter, disk:N or an image file. */
@@ -269,46 +270,79 @@ export function Imaging() {
 
 // ------------------------------------------------------------------ health
 
+const verdictCls: Record<Verdict, string> = { ok: "text-ok", watch: "text-warn", bad: "text-bad", unknown: "text-mute" };
+const verdictTone: Record<Verdict, "ok" | "warn" | "bad" | "info"> = { ok: "ok", watch: "warn", bad: "bad", unknown: "info" };
+
 export function Health() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { system, systemError, reloadSystem } = useApp();
   return (
     <div>
       <PageHeader title={t("hl.title")} lead={t("hl.lead")} actions={<Button onClick={reloadSystem}>{t("c.refresh")}</Button>} />
       <ErrorText error={systemError ? new Error(systemError) : null} />
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
-        {system?.devices.map((d) => (
-          <section key={d.index} className="border-t border-line-strong pt-4">
-            <div className="flex items-baseline justify-between">
-              <span className="font-semibold">{d.model ?? `${t("c.disk")} ${d.index}`}</span>
-              <span className="tabular text-mute">{bytes(d.size)}</span>
-            </div>
-            <dl className="mt-3 text-[13px]">
-              <KV
-                k={t("hl.prediction")}
-                v={
-                  d.failure_predicted === true ? (
-                    <span className="text-bad">{t("hl.predictBad")}</span>
-                  ) : d.failure_predicted === false ? (
-                    <span className="text-ok">{t("hl.predictOk")}</span>
-                  ) : (
-                    <span className="text-mute">{t("hl.predictNa")}</span>
-                  )
-                }
-              />
-              <KV k={t("hl.media")} v={`${d.ssd === true ? t("drv.ssd") : d.ssd === false ? t("drv.hdd") : t("c.unknown")}${d.trim ? `, ${t("drv.trim")}` : ""}`} />
-              <KV k={t("hl.bus")} v={d.bus} />
-              <KV k={t("hl.sector")} v={`${d.sector_size} B`} />
-              {d.serial && <KV k="Serial" v={<Mono>{d.serial}</Mono>} />}
-              {d.revision && <KV k="Firmware" v={<Mono>{d.revision}</Mono>} />}
-            </dl>
-            <div className="mt-3">
-              <Notice tone={d.failure_predicted ? "bad" : d.ssd && d.trim ? "warn" : "ok"}>
-                <strong>{t("hl.advice")}:</strong> {d.failure_predicted ? t("hl.adviceBad") : d.ssd && d.trim ? t("hl.adviceSsd") : t("hl.adviceOk")}
-              </Notice>
-            </div>
-          </section>
-        ))}
+        {system?.devices.map((d) => {
+          const h = d.health;
+          const { verdict, reasons } = driveHealth(d);
+          return (
+            <section key={d.index} className="border-t border-line-strong pt-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="truncate font-semibold">{d.model ?? `${t("c.disk")} ${d.index}`}</span>
+                <span className="tabular shrink-0 text-mute">{bytes(d.size)}</span>
+              </div>
+              <div className={`mt-1 text-[22px] font-semibold ${verdictCls[verdict]}`}>{t(`hl.v.${verdict}` as Key)}</div>
+              <dl className="mt-2 text-[13px]">
+                {h ? (
+                  <>
+                    <KV k={t("hl.lifeUsed")} v={<span className="tabular">{h.percentage_used} %</span>} />
+                    <KV k={t("hl.spare")} v={<span className="tabular">{t("hl.spareOf", { n: h.available_spare, m: h.spare_threshold })}</span>} />
+                    <KV k={t("hl.temp")} v={<span className={`tabular ${h.temperature_c >= 70 ? "text-warn" : ""}`}>{h.temperature_c} °C</span>} />
+                    <KV k={t("hl.mediaErrors")} v={<span className={`tabular ${h.media_errors > 0 ? "text-warn" : ""}`}>{number(h.media_errors, lang)}</span>} />
+                    <KV k={t("hl.hours")} v={<span className="tabular">{number(h.power_on_hours, lang)} h</span>} />
+                    <KV k={t("hl.written")} v={<span className="tabular">{bytes(h.data_written_bytes)}</span>} />
+                    <KV k={t("hl.read")} v={<span className="tabular">{bytes(h.data_read_bytes)}</span>} />
+                    <KV k={t("hl.unsafe")} v={<span className="tabular">{number(h.unsafe_shutdowns, lang)}</span>} />
+                  </>
+                ) : (
+                  <KV
+                    k={t("hl.prediction")}
+                    v={
+                      d.failure_predicted === true ? (
+                        <span className="text-bad">{t("hl.predictBad")}</span>
+                      ) : d.failure_predicted === false ? (
+                        <span className="text-ok">{t("hl.predictOk")}</span>
+                      ) : (
+                        <span className="text-mute">{t("hl.predictNa")}</span>
+                      )
+                    }
+                  />
+                )}
+                <KV k={t("hl.media")} v={`${d.ssd === true ? t("drv.ssd") : d.ssd === false ? t("drv.hdd") : t("c.unknown")}${d.trim ? `, ${t("drv.trim")}` : ""}`} />
+                <KV k={t("hl.bus")} v={d.bus} />
+                <KV k={t("hl.sector")} v={`${d.sector_size} B`} />
+                {d.serial && <KV k="Serial" v={<Mono>{d.serial}</Mono>} />}
+                {d.revision && <KV k="Firmware" v={<Mono>{d.revision}</Mono>} />}
+              </dl>
+              <div className="mt-3 space-y-2">
+                <Notice tone={verdictTone[verdict]}>
+                  {reasons.length > 0 && (
+                    <ul className="mb-1 space-y-1">
+                      {reasons.map(([k, p]) => (
+                        <li key={k}>{t(k, p)}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {t(`hl.advice.${verdict}` as Key)}
+                </Notice>
+                {d.ssd && d.trim && (
+                  <p className="text-[12.5px] leading-relaxed text-mute">
+                    <span className="text-ink">{t("hl.deleted")}:</span> {t("hl.adviceSsd")}
+                  </p>
+                )}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

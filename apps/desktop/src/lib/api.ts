@@ -132,6 +132,20 @@ export interface Volume {
   offset_on_disk?: number | null;
   is_system: boolean;
 }
+export interface NvmeHealth {
+  critical_warning: number;
+  temperature_c: number;
+  available_spare: number;
+  spare_threshold: number;
+  percentage_used: number;
+  data_read_bytes: number;
+  data_written_bytes: number;
+  power_on_hours: number;
+  power_cycles: number;
+  unsafe_shutdowns: number;
+  media_errors: number;
+  error_log_entries: number;
+}
 export interface Device {
   index: number;
   path: string;
@@ -146,6 +160,7 @@ export interface Device {
   ssd?: boolean | null;
   trim?: boolean | null;
   failure_predicted?: boolean | null;
+  health?: NvmeHealth | null;
   volumes: Volume[];
   contains_system: boolean;
 }
