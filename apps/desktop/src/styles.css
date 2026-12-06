@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "@fontsource/chivo/400.css";
+@import "@fontsource/chivo/500.css";
+@import "@fontsource/chivo/600.css";
+@import "@fontsource/chivo/700.css";
+@import "@fontsource/chivo-mono/400.css";
+@import "@fontsource/chivo-mono/500.css";
+
+/*
+  ENYELL RECOVER visual system: a measuring instrument, not a dashboard.
+  - Warm chalk text on graphite: the neutrals carry the calm.
+  - Electric blue (volt) is for actions only. Cyan (scan) is the live read signal only.
+  - Surfaces appear only where there is something to operate; content is separated by space
+    and hairline rules, not boxes.
+  - Mono is for measured values (sizes, offsets, hashes), never for labels.
+*/
+@theme {
+  --color-base: #17181b;
+  --color-panel: #1d1f23;
+  --color-raised: #25282d;
+  --color-sunk: #121315;
+  --color-line: #2b2e34;
+  --color-line-strong: #3d414a;
+  --color-ink: #e7e4dd;
+  --color-mute: #9a968d;
+  --color-faint: #6a6760;
+  --color-volt: #2f6bff;
+  --color-volt-hi: #6b95ff;
+  --color-scan: #3fd9e8;
+  --color-ok: #5bc489;
+  --color-warn: #e7b04a;
+  --color-bad: #ef5b57;
+  --font-sans: "Chivo", system-ui, sans-serif;
+  --font-mono: "Chivo Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-base);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-volt-hi);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: 10px;
+  border: 3px solid var(--color-base);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Data tables: rules between rows, no boxes. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table thead th {
+  padding: 0 12px 8px;
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-mute);
+  border-bottom: 1px solid var(--color-line-strong);
+}
+.data-table tbody td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 0;
+}
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 0;
+}
+.data-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--color-raised) 45%, transparent);
+}
+
+/* The one orchestrated motion: the read head pulsing while a scan runs. */
+@keyframes sweep {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.scan-head {
+  animation: sweep 0.9s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-head {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}

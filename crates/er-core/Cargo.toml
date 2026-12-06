@@ -1,0 +1,22 @@
+[package]
+name = "er-core"
+description = "ENYELL RECOVER 2026 core: read-only block sources, stream reader, hashing and safe output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+memchr.workspace = true
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,26 @@
+[package]
+name = "er-cli"
+description = "ENYELL RECOVER 2026 command-line interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "enyell-recover"
+path = "src/main.rs"
+
+[dependencies]
+er-core.workspace = true
+er-partition.workspace = true
+er-carver.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+er-device.workspace = true
+er-fs.workspace = true
+er-imaging.workspace = true
+er-store.workspace = true
+ctrlc = "3"

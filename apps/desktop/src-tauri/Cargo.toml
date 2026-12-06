@@ -1,0 +1,36 @@
+[package]
+name = "enyell-recover-desktop"
+description = "ENYELL RECOVER 2026 desktop application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "enyell_recover_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+er-core.workspace = true
+er-partition.workspace = true
+er-carver.workspace = true
+er-device.workspace = true
+er-imaging.workspace = true
+er-fs.workspace = true
+er-store.workspace = true
+tauri-plugin-updater = "2.12.0"
+tauri-plugin-process = "2.3.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

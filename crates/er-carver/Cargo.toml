@@ -1,0 +1,20 @@
+[package]
+name = "er-carver"
+description = "ENYELL RECOVER 2026: signature-based file carving engine with structural validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+er-core.workspace = true
+crc32fast.workspace = true
+sha2.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

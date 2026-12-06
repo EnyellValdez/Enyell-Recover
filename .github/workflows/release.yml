@@ -1,0 +1,63 @@
+# Publishes a signed Windows release when a version tag (v1.2.3) is pushed.
+#
+# The release carries the installers and latest.json. Installed copies of the app read
+# https://github.com/EnyellValdez/Enyell-Recover/releases/latest/download/latest.json at
+# start-up, so publishing a release here is what makes them offer the update.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contents of enyell-recover.key
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
+# Without them the build fails rather than publishing an update the app would reject.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match the app version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          conf=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "$tag" != "$conf" ]; then
+            echo "::error::Tag v$tag does not match tauri.conf.json version $conf. Run: node scripts/set-version.mjs $tag"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+        working-directory: apps/desktop
+
+      - run: cargo test --workspace
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: ENYELL RECOVER ${{ github.ref_name }}
+          releaseBody: See CHANGELOG.md for what changed in this version.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

@@ -1,0 +1,22 @@
+[package]
+name = "er-fs"
+description = "ENYELL RECOVER 2026: NTFS, FAT12/16/32 and exFAT deleted-file recovery engines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+er-core.workspace = true
+er-partition.workspace = true
+serde.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+serde_json.workspace = true
+serde = { workspace = true }
+er-carver.workspace = true

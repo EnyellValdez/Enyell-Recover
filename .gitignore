@@ -1,0 +1,16 @@
+/target
+*.img
+*.dd
+*.raw
+*.vhd
+*.vhdx
+node_modules/
+dist/
+.DS_Store
+apps/desktop/tests/e2e/fixtures/engine.json
+test-results/
+playwright-report/
+lab/images/
+*.key
+*.password.txt
+.claude/

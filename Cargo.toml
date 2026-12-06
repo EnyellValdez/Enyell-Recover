@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/er-core",
+    "crates/er-partition",
+    "crates/er-carver",
+    "crates/er-device",
+    "crates/er-imaging",
+    "crates/er-fs",
+    "crates/er-store",
+    "crates/er-cli",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.80"
+license = "Apache-2.0"
+authors = ["Enyell Valdez (ENYELL STUDIOS)"]
+repository = "https://github.com/EnyellValdez/Enyell-Recover"
+
+[workspace.dependencies]
+er-core = { path = "crates/er-core" }
+er-partition = { path = "crates/er-partition" }
+er-carver = { path = "crates/er-carver" }
+er-device = { path = "crates/er-device" }
+er-imaging = { path = "crates/er-imaging" }
+er-fs = { path = "crates/er-fs" }
+er-store = { path = "crates/er-store" }
+thiserror = "2"
+sha2 = "0.10"
+hex = "0.4"
+crc32fast = "1"
+memchr = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

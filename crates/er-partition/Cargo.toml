@@ -1,0 +1,14 @@
+[package]
+name = "er-partition"
+description = "ENYELL RECOVER 2026: MBR/GPT analysis, file-system detection and lost-partition scanning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+er-core.workspace = true
+crc32fast.workspace = true
+serde.workspace = true

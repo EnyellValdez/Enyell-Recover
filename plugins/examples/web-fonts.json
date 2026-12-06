@@ -1,0 +1,30 @@
+{
+  "format": "enyell-recover-plugin/1",
+  "id": "web-fonts",
+  "name": "Web fonts (WOFF / WOFF2)",
+  "version": "1.0.0",
+  "author": "ENYELL STUDIOS",
+  "description": "Example plugin. WOFF and WOFF2 store the total file size as a 32-bit big-endian value at offset 8.",
+  "signatures": [
+    {
+      "id": "woff",
+      "name": "WOFF font",
+      "extension": "woff",
+      "category": "other",
+      "headers": [{ "offset": 0, "hex": "774F4646" }],
+      "min_size": 44,
+      "max_size": 67108864,
+      "length": { "kind": "field", "offset": 8, "width": 4, "endian": "big" }
+    },
+    {
+      "id": "woff2",
+      "name": "WOFF2 font",
+      "extension": "woff2",
+      "category": "other",
+      "headers": [{ "offset": 0, "hex": "774F4632" }],
+      "min_size": 48,
+      "max_size": 67108864,
+      "length": { "kind": "field", "offset": 8, "width": 4, "endian": "big" }
+    }
+  ]
+}
