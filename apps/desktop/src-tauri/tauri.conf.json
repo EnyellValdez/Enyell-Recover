@@ -55,6 +55,7 @@
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/nsis-header.bmp",
         "sidebarImage": "installer/nsis-sidebar.bmp",
+        "installerHooks": "installer/hooks.nsh",
         "installMode": "perMachine",
         "languages": ["English", "Spanish"],
         "displayLanguageSelector": true,

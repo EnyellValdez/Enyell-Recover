@@ -25,6 +25,8 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 - Deleted files whose data reads as zeros (erased by TRIM on SSDs, or wiped) were shown as Good; they are now marked Overwritten with a note, in the app and the CLI.
 - Files found in the Recycle Bin were listed under their `$R…` name; they now show their original name, extension and category.
 - The source link pointed to a repository that does not exist.
+- A volume with no deleted files now says so and offers to search the drive's other partitions or the whole drive. Bootable USB sticks have two partitions, and files deleted from the small one did not show up when the big one was scanned.
+- Installer: the welcome and finish titles use three lines, so "ENYELL RECOVER 2026" is no longer cut off.
 
 ## [0.9.0] — 2026-12-06
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { call, inDesktop, on, pickFile, pickFolder, openPath, type Analysis, type DestinationCheck, type FoundItem, type Preview, type ScanDone, type ScanProgress, type Signature } from "../lib/api";
+import { call, inDesktop, on, pickFile, pickFolder, openPath, type Analysis, type DestinationCheck, type FoundItem, type Preview, type ScanDone, type ScanProgress, type Session, type Signature } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useTask } from "../lib/hooks";
 import { bytes, date, duration, eta, number, percent, rate } from "../lib/format";
@@ -181,7 +181,14 @@ export default function RecoveryCenter() {
       )}
 
       {step === "results" && session !== null && (
-        <ResultsStep session={session} lang={lang} recycleOnly={recycleOnly} onNew={() => { setRecycleOnly(false); setStep("source"); }} />
+        <ResultsStep
+          session={session}
+          source={source}
+          lang={lang}
+          recycleOnly={recycleOnly}
+          onNew={() => { setRecycleOnly(false); setStep("source"); }}
+          onScan={(s) => { setRecycleOnly(false); setSource(s); setMode("quick"); setRange(null); start({ source: s, mode: "quick", range: null }); }}
+        />
       )}
 
     </div>
@@ -492,8 +499,23 @@ interface Page {
   earlier?: boolean;
 }
 
-function ResultsStep({ session, lang, recycleOnly, onNew }: { session: number; lang: string; recycleOnly: boolean; onNew: () => void }) {
+function ResultsStep({
+  session,
+  source,
+  lang,
+  recycleOnly,
+  onNew,
+  onScan,
+}: {
+  session: number;
+  source: string;
+  lang: string;
+  recycleOnly: boolean;
+  onNew: () => void;
+  onScan: (source: string) => void;
+}) {
   const { t } = useI18n();
+  const { system } = useApp();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [deletedOnly, setDeletedOnly] = useState(true);
@@ -525,6 +547,20 @@ function ResultsStep({ session, lang, recycleOnly, onNew }: { session: number; l
     if (!dest) return setCheck(null);
     call<DestinationCheck>("check_destination", { session, dest }).then(setCheck).catch(() => setCheck(null));
   }, [dest, session]);
+
+  // A USB stick made bootable (Rufus, Media Creation Tool) has two partitions, and what the user
+  // calls "the USB" in Explorer may be the small one. When this volume has no deleted files,
+  // point at the other volumes of the same physical drive instead of a bare "nothing found".
+  const [scanned, setScanned] = useState(source);
+  useEffect(() => {
+    call<Session | null>("session", { id: session })
+      .then((s) => s?.source && setScanned(s.source))
+      .catch(() => {});
+  }, [session]);
+  const letter = /^[A-Za-z]:\\?$/.test(scanned) ? scanned.slice(0, 2).toUpperCase() : null;
+  const device = letter ? system?.devices.find((d) => d.volumes.some((v) => v.letter.slice(0, 2).toUpperCase() === letter)) : undefined;
+  const siblings = device?.volumes.filter((v) => v.letter.slice(0, 2).toUpperCase() !== letter && v.filesystem) ?? [];
+  const nothingDeleted = !!page && page.total === 0 && deletedOnly && !search && !category && !recycle;
 
   const selectedBytes = page ? page.items.filter((i) => sel.has(i.id)).reduce((a, i) => a + i.size, 0) : 0;
   const recoverable = page?.recoverable ?? false;
@@ -589,6 +625,26 @@ function ResultsStep({ session, lang, recycleOnly, onNew }: { session: number; l
         <ErrorText error={err} />
         {page && !recoverable && <Notice tone="warn">{t("rc.previewOld")}</Notice>}
         {page && recoverable && page.earlier && <Notice tone="info">{t("rc.earlier")}</Notice>}
+        {nothingDeleted && device && (
+          <Notice tone="info">
+            <div>
+              {siblings.length > 0
+                ? t("rc.otherVolumes", { v: letter ?? "", n: siblings.map((v) => v.letter.slice(0, 2)).join(", ") })
+                : t("rc.tryWholeDisk", { v: letter ?? "" })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {siblings.map((v) => (
+                <Button key={v.letter} className="h-8" onClick={() => onScan(v.letter.slice(0, 2))}>
+                  {t("rc.searchIn", { v: v.letter.slice(0, 2) })}
+                  {v.label ? <span className="ml-2 text-mute">{v.label}</span> : null}
+                </Button>
+              ))}
+              <Button className="h-8" onClick={() => onScan(`disk:${device.index}`)}>
+                {t("rc.searchWholeDisk")}
+              </Button>
+            </div>
+          </Notice>
+        )}
 
         <div>
           <table className="data-table table-fixed">
