@@ -4,7 +4,7 @@ use crate::registry::SignatureRegistry;
 use crate::signature::{Category, Integrity};
 use er_core::Control;
 use er_core::{BlockSource, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
 #[derive(Debug, Clone)]
@@ -52,7 +52,7 @@ impl CarveOptions {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CarvedFile {
     pub id: u64,
     pub offset: u64,
@@ -64,7 +64,7 @@ pub struct CarvedFile {
     pub integrity: Integrity,
     pub note: Option<String>,
     /// Physical pieces when the file was reassembled from fragments (empty = contiguous).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fragments: Vec<crate::signature::Fragment>,
 }
 

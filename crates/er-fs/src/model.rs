@@ -2,20 +2,20 @@
 
 use er_core::output::{sanitize_component, SafeOutputDir};
 use er_core::{BlockSource, Control, Error, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::PathBuf;
 
 /// A contiguous piece of file data inside the volume.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Extent {
     /// Byte offset in the volume; `None` for a sparse (all-zero) run.
     pub offset: Option<u64>,
     pub length: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Content {
     /// Data stored inside the metadata record (small NTFS files).
@@ -29,7 +29,7 @@ pub enum Content {
 }
 
 /// Estimated chance that the recovered content is intact.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Chance {
     /// Not deleted, or data kept inside metadata.
@@ -44,7 +44,7 @@ pub enum Chance {
     Unknown,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FsEntry {
     /// Engine-specific id (MFT record, directory-entry position…).
     pub id: u64,

@@ -405,6 +405,9 @@ fn png_split_in_two_fragments_is_reassembled() {
             c.note
         );
         assert_eq!(c.fragments.len(), 2);
+        // As the app keeps it in its history: the fragment list must survive the round trip.
+        let c: er_carver::CarvedFile =
+            serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let x = extract(&src, &c, &SafeOutputDir::prepare(dir.path()).unwrap()).unwrap();
         assert_eq!(x.sha256, sha256_bytes(&f), "split {split_at} gap {gap}");

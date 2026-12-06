@@ -477,6 +477,7 @@ interface Page {
   items: FoundItem[];
   total: number;
   recoverable: boolean;
+  earlier?: boolean;
 }
 
 function ResultsStep({ session, lang, onNew }: { session: number; lang: string; onNew: () => void }) {
@@ -570,6 +571,7 @@ function ResultsStep({ session, lang, onNew }: { session: number; lang: string; 
 
         <ErrorText error={err} />
         {page && !recoverable && <Notice tone="warn">{t("rc.previewOld")}</Notice>}
+        {page && recoverable && page.earlier && <Notice tone="info">{t("rc.earlier")}</Notice>}
 
         <div>
           <table className="data-table table-fixed">

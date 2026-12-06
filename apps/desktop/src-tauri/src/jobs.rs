@@ -3,12 +3,12 @@
 use er_carver::CarvedFile;
 use er_core::{BlockSource, Control};
 use er_fs::FsEntry;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// Something found by a scan that can be read back and recovered.
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Recoverable {
     Fs {
@@ -32,6 +32,8 @@ pub struct Scan {
     pub control: Arc<Control>,
     pub items: Mutex<HashMap<i64, Recoverable>>,
     pub running: std::sync::atomic::AtomicBool,
+    /// Reopened from the history: items are looked up in the store, not in `items`.
+    pub from_history: bool,
 }
 
 #[derive(Default)]

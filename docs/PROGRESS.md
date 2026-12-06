@@ -52,5 +52,5 @@ Windows 10 Home 19045 x64 · 32 GB RAM · Rust stable (MSVC) · VS 2022 Build To
 * After TRIM (SSDs, and volumes Windows formats on devices that accept it) deleted data is physically erased; no tool can recover it.
 * FAT: a deleted file with no long-name entry loses the first letter of its name.
 * ReFS: detection and metadata only. BitLocker volumes must be unlocked in Windows first.
-* The desktop app can recover items found during the current run; results from earlier runs can be reviewed and exported, and need a new scan to be recovered.
+* Results from an earlier run are recovered by reading the source again: it must be the same drive (checked by size and first sector), and anything written to it since the scan may have overwritten files. Sessions made before this was added need a new scan.
 * SQLite databases written by legacy writers that do not maintain the in-header size are skipped.

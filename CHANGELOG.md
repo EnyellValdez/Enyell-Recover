@@ -8,6 +8,7 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 - In-app updates: the app checks the project's GitHub releases at start-up (can be turned off in Settings), shows a bar when a new version exists and installs it only if its signature matches the project key. A scan in progress blocks the update.
 - `Release` workflow: pushing a `v*` tag builds, signs and publishes the Windows installers with `latest.json`. `scripts/set-version.mjs` sets the version in every file that declares it.
 - About: buttons to the source code and the issue tracker on GitHub (`EnyellValdez/Enyell-Recover`).
+- Recover from the history: every found item keeps where it lives on the source, so results of an earlier run can be previewed and recovered without scanning again. The source is reopened only if its size and first sector still match the scanned drive; otherwise the app asks for a new scan.
 - Recovery center: "New recovery" action on the results step; drives are drawn to scale with their volumes so the source is picked from the disk itself.
 
 ### Changed

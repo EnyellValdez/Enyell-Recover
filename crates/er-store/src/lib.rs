@@ -88,6 +88,14 @@ pub const MIGRATIONS: &[&str] = &[
         updated_unix INTEGER NOT NULL
     );
     "#,
+    // v3 — where each found item lives on the source, so results can be recovered in a
+    // later run of the app without scanning again
+    r#"
+    CREATE TABLE item_locators (
+        item_id     INTEGER PRIMARY KEY REFERENCES found_items(id) ON DELETE CASCADE,
+        locator     TEXT NOT NULL
+    );
+    "#,
 ];
 
 pub fn now() -> i64 {
@@ -467,6 +475,53 @@ impl Store {
             .optional()?)
     }
 
+    /// Saves how to read items back from the source (engine-specific JSON), by item id.
+    pub fn set_locators(&mut self, locators: &[(i64, String)]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut st = tx.prepare(
+                "INSERT OR REPLACE INTO item_locators (item_id, locator) VALUES (?1, ?2)",
+            )?;
+            for (id, loc) in locators {
+                st.execute(params![id, loc])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Locators of a session's items: the given ids, or all of them (in id order) when `ids`
+    /// is `None`. Items without a locator are left out.
+    pub fn locators(&self, session_id: i64, ids: Option<&[i64]>) -> Result<Vec<(i64, String)>> {
+        let mut st = self.conn.prepare(
+            "SELECT l.item_id, l.locator FROM item_locators l JOIN found_items i ON i.id = l.item_id
+             WHERE i.session_id = ?1 ORDER BY l.item_id",
+        )?;
+        let rows = st
+            .query_map([session_id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(match ids {
+            None => rows,
+            Some(ids) => {
+                let want: std::collections::HashSet<i64> = ids.iter().copied().collect();
+                rows.into_iter()
+                    .filter(|(id, _)| want.contains(id))
+                    .collect()
+            }
+        })
+    }
+
+    /// Whether any item of the session can be read back from its source.
+    pub fn has_locators(&self, session_id: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM item_locators l JOIN found_items i ON i.id = l.item_id WHERE i.session_id = ?1)",
+            [session_id],
+            |r| r.get::<_, bool>(0),
+        )?)
+    }
+
     // ----- recovered files -----
     pub fn add_recovered(
         &self,
@@ -635,6 +690,36 @@ mod tests {
         drop(s);
         let s = Store::open(&path).unwrap(); // idempotent
         assert_eq!(s.plugin_enabled("x").unwrap(), Some(true));
+    }
+
+    #[test]
+    fn locators_are_kept_per_item_and_removed_with_the_session() {
+        let mut s = Store::in_memory().unwrap();
+        let a = s.create_session("D:", "volume", "quick", "{}").unwrap();
+        let b = s.create_session("E:", "volume", "quick", "{}").unwrap();
+        let ia = s
+            .add_items(a, &[item("a.pdf"), item("b.pdf"), item("c.pdf")])
+            .unwrap();
+        let ib = s.add_items(b, &[item("x.pdf")]).unwrap();
+        assert!(!s.has_locators(a).unwrap());
+        s.set_locators(&[
+            (ia[0], "{\"n\":0}".into()),
+            (ia[2], "{\"n\":2}".into()),
+            (ib[0], "{}".into()),
+        ])
+        .unwrap();
+        assert!(s.has_locators(a).unwrap());
+        let all = s.locators(a, None).unwrap();
+        assert_eq!(
+            all.iter().map(|x| x.0).collect::<Vec<_>>(),
+            vec![ia[0], ia[2]]
+        );
+        // Asking for an item of another session or one without a locator returns nothing for it.
+        let some = s.locators(a, Some(&[ia[1], ia[2], ib[0]])).unwrap();
+        assert_eq!(some, vec![(ia[2], "{\"n\":2}".to_string())]);
+        s.delete_session(a).unwrap();
+        assert!(s.locators(a, None).unwrap().is_empty());
+        assert_eq!(s.locators(b, None).unwrap().len(), 1);
     }
 
     #[test]

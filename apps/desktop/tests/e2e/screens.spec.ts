@@ -46,7 +46,7 @@ async function withEngine(page: Page, lang: "es" | "en") {
           if (query.category) list = list.filter((i) => i.category === query.category);
           if (query.deleted_only) list = list.filter((i) => i.deleted);
           if (query.search) list = list.filter((i) => i.path.toLowerCase().includes(String(query.search).toLowerCase()));
-          return { items: list.slice(query.offset ?? 0, (query.offset ?? 0) + (query.limit ?? 200)), total: list.length, recoverable: true };
+          return { items: list.slice(query.offset ?? 0, (query.offset ?? 0) + (query.limit ?? 200)), total: list.length, recoverable: true, earlier: true };
         },
         category_counts: () => {
           const m = new Map<string, number>();

@@ -214,6 +214,93 @@ fn carved_item(session: i64, base: u64, f: &er_carver::CarvedFile) -> FoundItem 
     }
 }
 
+/// Identifies a source well enough to tell, in a later run, that a letter or disk number still
+/// points to the same drive: its size and a hash of its first sector (boot sector or partition
+/// table, which carries the volume serial or disk GUID and does not change with normal use).
+fn fingerprint(src: &dyn BlockSource) -> Value {
+    let mut buf = vec![0u8; 4096];
+    let head = match src.read_at(0, &mut buf) {
+        Ok(n) if n >= 512 => Some(er_core::hash::sha256_bytes(&buf[..512])),
+        _ => None,
+    };
+    json!({ "size": src.len(), "head": head })
+}
+
+/// The scan behind a session: the one running or finished in this run of the app, or, for a
+/// session from the history, its source opened again after checking it is the same drive.
+fn session_scan(state: &AppState, session: i64) -> Res<Arc<Scan>> {
+    if let Some(s) = state.jobs.scan(session) {
+        return Ok(s);
+    }
+    let (s, has) = {
+        let st = state.store.lock().unwrap();
+        let s = st
+            .session(session)
+            .map_err(err)?
+            .ok_or("This session no longer exists.")?;
+        (s, st.has_locators(session).map_err(err)?)
+    };
+    if !has {
+        return Err("This session was made by an earlier version of ENYELL RECOVER and does not keep where its files are. Scan the source again to recover them.".into());
+    }
+    let opts: Value = serde_json::from_str(&s.options_json).unwrap_or_default();
+    let source = opts["source"]
+        .as_str()
+        .ok_or("The source of this session was not recorded. Scan it again.")?
+        .to_string();
+    let (spec, src) = open(&source).map_err(|e| {
+        format!("The source of this session ({source}) cannot be opened: {e} Connect the drive or image and try again.")
+    })?;
+    if fingerprint(src.as_ref()) != opts["fingerprint"] {
+        return Err(format!(
+            "{source} is no longer the drive this session scanned (its size or first sector changed). Scan it again before recovering."
+        ));
+    }
+    let scan = Arc::new(Scan {
+        session,
+        source: src,
+        source_text: source,
+        disk: spec.disk_number(),
+        control: Arc::new(Control::new()),
+        items: Default::default(),
+        running: false.into(),
+        from_history: true,
+    });
+    state
+        .jobs
+        .scans
+        .lock()
+        .unwrap()
+        .entry(session)
+        .or_insert(scan.clone());
+    Ok(scan)
+}
+
+/// Where to read the given items (all of the session's when `ids` is empty), in id order.
+fn locate(state: &AppState, scan: &Scan, ids: &[i64]) -> Vec<(i64, Recoverable)> {
+    if !scan.from_history {
+        let map = scan.items.lock().unwrap();
+        let mut v: Vec<_> = if ids.is_empty() {
+            map.iter().map(|(k, v)| (*k, v.clone())).collect()
+        } else {
+            ids.iter()
+                .filter_map(|id| map.get(id).map(|r| (*id, r.clone())))
+                .collect()
+        };
+        v.sort_by_key(|x| x.0);
+        return v;
+    }
+    let rows = state
+        .store
+        .lock()
+        .unwrap()
+        .locators(scan.session, (!ids.is_empty()).then_some(ids))
+        .unwrap_or_default();
+    rows.into_iter()
+        .filter_map(|(id, j)| serde_json::from_str(&j).ok().map(|r| (id, r)))
+        .collect()
+}
+
 fn store_items(state: &AppState, scan: &Scan, items: Vec<(FoundItem, Recoverable)>) -> i64 {
     if items.is_empty() {
         return 0;
@@ -221,6 +308,19 @@ fn store_items(state: &AppState, scan: &Scan, items: Vec<(FoundItem, Recoverable
     let (rows, recs): (Vec<_>, Vec<_>) = items.into_iter().unzip();
     let mut st = state.store.lock().unwrap();
     if let Ok(ids) = st.add_items(scan.session, &rows) {
+        // Kept in the store too, so the results can be recovered in a later run of the app.
+        let locators: Vec<(i64, String)> = ids
+            .iter()
+            .zip(&recs)
+            .filter_map(|(id, r)| serde_json::to_string(r).ok().map(|j| (*id, j)))
+            .collect();
+        if let Err(e) = st.set_locators(&locators) {
+            let _ = st.log(
+                Some(scan.session),
+                "warning",
+                &format!("results could not be saved for later recovery: {e}"),
+            );
+        }
         let mut map = scan.items.lock().unwrap();
         for (id, r) in ids.into_iter().zip(recs) {
             map.insert(id, r);
@@ -239,7 +339,7 @@ pub fn start_scan(app: AppHandle, state: State<'_, AppState>, req: ScanRequest) 
         return Err("Unknown scan mode.".into());
     }
     let (spec, src) = open(&req.source)?;
-    let options = json!({ "range": req.range, "types": req.types, "byte_level": req.byte_level, "source": req.source });
+    let options = json!({ "range": req.range, "types": req.types, "byte_level": req.byte_level, "source": req.source, "fingerprint": fingerprint(src.as_ref()) });
     let session = {
         let st = state.store.lock().unwrap();
         let id = st
@@ -265,6 +365,7 @@ pub fn start_scan(app: AppHandle, state: State<'_, AppState>, req: ScanRequest) 
         control: Arc::new(Control::new()),
         items: Default::default(),
         running: true.into(),
+        from_history: false,
     });
     state
         .jobs
@@ -571,12 +672,18 @@ pub fn cancel_task(state: State<'_, AppState>, id: String) -> Res<()> {
 
 #[tauri::command]
 pub fn live_scans(state: State<'_, AppState>) -> Vec<Value> {
+    live_scans_of(&state)
+}
+
+/// Scans of this run of the app (sessions reopened from the history are not listed).
+fn live_scans_of(state: &AppState) -> Vec<Value> {
     state
         .jobs
         .scans
         .lock()
         .unwrap()
         .values()
+        .filter(|s| !s.from_history)
         .map(|s| json!({ "session": s.session, "source": s.source_text, "running": s.running.load(Ordering::SeqCst), "paused": s.control.is_paused(), "recoverable": true }))
         .collect()
 }
@@ -587,8 +694,13 @@ pub fn live_scans(state: State<'_, AppState>) -> Vec<Value> {
 pub fn query_items(state: State<'_, AppState>, query: ItemQuery) -> Res<Value> {
     let st = state.store.lock().unwrap();
     let (items, total) = st.query_items(&query).map_err(err)?;
-    let recoverable = state.jobs.scan(query.session_id).is_some();
-    Ok(json!({ "items": items, "total": total, "recoverable": recoverable }))
+    // Results of a scan from this run are read from memory; earlier ones from the store.
+    let live = state
+        .jobs
+        .scan(query.session_id)
+        .is_some_and(|s| !s.from_history);
+    let recoverable = live || st.has_locators(query.session_id).unwrap_or(false);
+    Ok(json!({ "items": items, "total": total, "recoverable": recoverable, "earlier": !live }))
 }
 
 #[tauri::command]
@@ -607,15 +719,10 @@ pub async fn preview_item(
     session: i64,
     item: i64,
 ) -> Res<crate::preview::Preview> {
-    let scan = state.jobs.scan(session).ok_or(
-        "Previews are available for scans run since the app was opened. Run the scan again.",
-    )?;
-    let rec = scan
-        .items
-        .lock()
-        .unwrap()
-        .get(&item)
-        .cloned()
+    let scan = session_scan(&state, session)?;
+    let rec = locate(&state, &scan, &[item])
+        .pop()
+        .map(|x| x.1)
         .ok_or("Item not found.")?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::preview::preview(scan.source.as_ref(), &rec).map_err(err)
@@ -678,7 +785,7 @@ pub fn check_destination(
     source: Option<String>,
     dest: String,
 ) -> DestinationCheck {
-    let (src_text, disk) = match session.and_then(|s| state.jobs.scan(s)) {
+    let (src_text, disk) = match session.and_then(|s| session_scan(&state, s).ok()) {
         Some(s) => (s.source_text.clone(), s.disk),
         None => {
             let s = source.unwrap_or_default();
@@ -756,27 +863,16 @@ pub fn recover_items(
     items: Vec<i64>,
     dest: String,
 ) -> Res<String> {
-    let scan = state.jobs.scan(session).ok_or(
-        "These results come from an earlier run of the app. Run the scan again to recover them.",
-    )?;
+    let scan = session_scan(&state, session)?;
     let check = check_dest(&scan.source_text, scan.disk, Path::new(&dest));
     if let Some(e) = check.error {
         return Err(e);
     }
     let out = SafeOutputDir::prepare(Path::new(&dest)).map_err(err)?;
-    let selected: Vec<(i64, Recoverable)> = {
-        let map = scan.items.lock().unwrap();
-        if items.is_empty() {
-            let mut v: Vec<_> = map.iter().map(|(k, v)| (*k, v.clone())).collect();
-            v.sort_by_key(|x| x.0);
-            v
-        } else {
-            items
-                .iter()
-                .filter_map(|id| map.get(id).map(|r| (*id, r.clone())))
-                .collect()
-        }
-    };
+    let selected = locate(&state, &scan, &items);
+    if selected.is_empty() {
+        return Err("None of the selected items can be read back from the source.".into());
+    }
     let (task, control) = state.jobs.new_task("recover");
     let store = state.store.clone();
     let t = task.clone();
@@ -1324,4 +1420,153 @@ pub async fn analyze_file(state: State<'_, AppState>, path: String) -> Res<Value
     })
     .await
     .map_err(err)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use er_fs::{Chance, Content, Extent, FsEntry};
+    use er_store::Store;
+    use std::sync::Mutex;
+
+    const AT: u64 = 8192;
+    const LEN: usize = 5000;
+
+    fn content() -> Vec<u8> {
+        (0..LEN).map(|i| (i * 7 % 251) as u8).collect()
+    }
+
+    /// A small "drive" with a deleted file whose data sits at a known place.
+    fn image(dir: &Path) -> PathBuf {
+        let mut img = vec![0u8; 64 * 1024];
+        img[..4].copy_from_slice(b"BOOT");
+        img[AT as usize..AT as usize + LEN].copy_from_slice(&content());
+        let p = dir.join("drive.img");
+        std::fs::write(&p, img).unwrap();
+        p
+    }
+
+    fn entry() -> FsEntry {
+        FsEntry {
+            id: 42,
+            name: "nota.bin".into(),
+            path: "/docs/nota.bin".into(),
+            is_dir: false,
+            deleted: true,
+            size: LEN as u64,
+            created: None,
+            modified: None,
+            accessed: None,
+            hidden: false,
+            system: false,
+            chance: Chance::Good,
+            content: Content::Extents {
+                extents: vec![Extent {
+                    offset: Some(AT),
+                    length: LEN as u64,
+                }],
+            },
+            original_path: None,
+            deleted_at: None,
+            notes: vec![],
+        }
+    }
+
+    fn state(store: Arc<Mutex<Store>>) -> AppState {
+        AppState {
+            store,
+            jobs: Default::default(),
+        }
+    }
+
+    /// Runs a "scan" of the image in one app run and returns the session id.
+    fn scan_in_first_run(store: &Arc<Mutex<Store>>, source: &str) -> i64 {
+        let st1 = state(store.clone());
+        let (spec, src) = open(source).unwrap();
+        let opts = json!({ "source": source, "fingerprint": fingerprint(src.as_ref()) });
+        let session = store
+            .lock()
+            .unwrap()
+            .create_session("drive.img", "image", "quick", &opts.to_string())
+            .unwrap();
+        let scan = Scan {
+            session,
+            source: src,
+            source_text: source.into(),
+            disk: spec.disk_number(),
+            control: Arc::new(Control::new()),
+            items: Default::default(),
+            running: false.into(),
+            from_history: false,
+        };
+        let e = entry();
+        let rec = Recoverable::Fs {
+            part_offset: 0,
+            part_length: 64 * 1024,
+            entry: e.clone(),
+        };
+        assert_eq!(
+            store_items(&st1, &scan, vec![(fs_item(session, "NTFS", &e), rec)]),
+            1
+        );
+        session
+    }
+
+    #[test]
+    fn results_from_an_earlier_run_are_recovered_byte_identical() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image(dir.path());
+        let source = img.display().to_string();
+        let store = Arc::new(Mutex::new(Store::in_memory().unwrap()));
+        let session = scan_in_first_run(&store, &source);
+
+        // The app is closed and opened again: nothing of the scan is left in memory.
+        let st2 = state(store.clone());
+        let scan = session_scan(&st2, session).unwrap();
+        assert!(scan.from_history);
+        let found = locate(&st2, &scan, &[]);
+        assert_eq!(found.len(), 1);
+        let Recoverable::Fs {
+            part_offset,
+            part_length,
+            entry,
+        } = &found[0].1
+        else {
+            panic!("expected a file-system item")
+        };
+        let out = SafeOutputDir::prepare(dir.path().join("out")).unwrap();
+        let vol = SliceSource::new(scan.source.as_ref(), *part_offset, *part_length);
+        let r = er_fs::recover_entry(&vol, entry, &out, &Control::new()).unwrap();
+        assert_eq!(std::fs::read(&r.output).unwrap(), content());
+        // A reopened session is not listed as a running scan.
+        assert!(live_scans_of(&st2).is_empty());
+    }
+
+    #[test]
+    fn a_different_drive_under_the_same_name_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image(dir.path());
+        let source = img.display().to_string();
+        let store = Arc::new(Mutex::new(Store::in_memory().unwrap()));
+        let session = scan_in_first_run(&store, &source);
+        // Another drive now answers to the same name: its first sector differs.
+        let mut bytes = std::fs::read(&img).unwrap();
+        bytes[..4].copy_from_slice(b"OTHR");
+        std::fs::write(&img, bytes).unwrap();
+        let err = session_scan(&state(store.clone()), session).err().unwrap();
+        assert!(err.contains("no longer the drive"), "{err}");
+    }
+
+    #[test]
+    fn sessions_without_locators_ask_for_a_new_scan() {
+        let store = Arc::new(Mutex::new(Store::in_memory().unwrap()));
+        let session = {
+            let mut s = store.lock().unwrap();
+            let id = s.create_session("D:", "volume", "quick", "{}").unwrap();
+            s.add_items(id, &[fs_item(id, "NTFS", &entry())]).unwrap();
+            id
+        };
+        let err = session_scan(&state(store), session).err().unwrap();
+        assert!(err.contains("earlier version"), "{err}");
+    }
 }

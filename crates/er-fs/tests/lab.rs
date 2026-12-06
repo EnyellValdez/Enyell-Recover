@@ -95,6 +95,9 @@ fn run(name: &str, expected_fs: &str) {
             continue;
         };
         found += 1;
+        // Recover from the entry as the app stores it in its history (JSON), so results of an
+        // earlier run are proven to come back byte-identical too.
+        let e = &serde_json::from_str::<FsEntry>(&serde_json::to_string(e).unwrap()).unwrap();
         match recover_entry(&vol, e, &out, &Control::new()) {
             Ok(r) if r.sha256 == it.sha256 => {
                 exact += 1;
