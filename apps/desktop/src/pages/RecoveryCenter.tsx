@@ -28,13 +28,23 @@ export default function RecoveryCenter() {
   const [sigs, setSigs] = useState<Signature[]>([]);
   const [session, setSession] = useState<number | null>(null);
   const [startErr, setStartErr] = useState<unknown>(null);
+  const [recycleOnly, setRecycleOnly] = useState(false);
 
   // ---- intents from other pages
   useEffect(() => {
     if (!intent) return;
+    setRecycleOnly(!!intent.recycleBin);
     if (intent.session) {
       setSession(intent.session);
       setStep("results");
+      return;
+    }
+    if (intent.recycleBin && intent.source) {
+      // Files emptied from a Recycle Bin: a quick metadata scan of the whole volume.
+      setSource(intent.source);
+      setMode("quick");
+      setRange(null);
+      start({ source: intent.source, mode: "quick", range: null });
       return;
     }
     if (intent.mode) setMode(intent.mode);
@@ -56,17 +66,19 @@ export default function RecoveryCenter() {
     call<Analysis>("analyze_source", { source: src }).then(setAnalysis).catch(setAnalysisErr);
   }
 
-  async function start() {
+  async function start(o?: { source: string; mode: Mode; range: [number, number] | null }) {
     setStartErr(null);
+    const s = o ?? { source, mode, range };
     try {
       const id = await call<number>("start_scan", {
-        req: { source, mode, range, types: mode === "quick" ? [] : types, byte_level: mode !== "quick" && byteLevel },
+        req: { source: s.source, mode: s.mode, range: s.range, types: s.mode === "quick" ? [] : types, byte_level: s.mode !== "quick" && byteLevel },
       });
       setSession(id);
       setActiveScan(id);
       setStep("scan");
     } catch (e) {
       setStartErr(e);
+      setStep("mode");
     }
   }
 
@@ -153,7 +165,7 @@ export default function RecoveryCenter() {
           <ErrorText error={startErr} />
           <div className="flex justify-between">
             <Button onClick={() => setStep(range ? "source" : "analysis")}>{t("c.back")}</Button>
-            <Button variant="primary" onClick={start} disabled={!source}>
+            <Button variant="primary" onClick={() => start()} disabled={!source}>
               {t("rc.startScan")}
             </Button>
           </div>
@@ -169,7 +181,7 @@ export default function RecoveryCenter() {
       )}
 
       {step === "results" && session !== null && (
-        <ResultsStep session={session} lang={lang} onNew={() => setStep("source")} />
+        <ResultsStep session={session} lang={lang} recycleOnly={recycleOnly} onNew={() => { setRecycleOnly(false); setStep("source"); }} />
       )}
 
     </div>
@@ -480,11 +492,12 @@ interface Page {
   earlier?: boolean;
 }
 
-function ResultsStep({ session, lang, onNew }: { session: number; lang: string; onNew: () => void }) {
+function ResultsStep({ session, lang, recycleOnly, onNew }: { session: number; lang: string; recycleOnly: boolean; onNew: () => void }) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [deletedOnly, setDeletedOnly] = useState(true);
+  const [recycle, setRecycle] = useState(recycleOnly);
   const [sort, setSort] = useState("id");
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
@@ -497,8 +510,8 @@ function ResultsStep({ session, lang, onNew }: { session: number; lang: string; 
   const task = useTask<{ recovered: number; failed: number; bytes: number; destination: string; errors: string[] }>();
 
   const query = useMemo(
-    () => ({ session_id: session, search: search || null, category: category || null, deleted_only: deletedOnly, sort, limit: PAGE, offset }),
-    [session, search, category, deletedOnly, sort, offset],
+    () => ({ session_id: session, search: search || null, category: category || null, deleted_only: deletedOnly, recycle_bin_only: recycle, sort, limit: PAGE, offset }),
+    [session, search, category, deletedOnly, recycle, sort, offset],
   );
   useEffect(() => {
     const h = setTimeout(() => call<Page>("query_items", { query }).then(setPage).catch(setErr), 150);
@@ -562,6 +575,10 @@ function ResultsStep({ session, lang, onNew }: { session: number; lang: string; 
           <label className="flex items-center gap-2 text-[13px] text-mute">
             <input type="checkbox" checked={deletedOnly} onChange={(e) => { setOffset(0); setDeletedOnly(e.target.checked); }} className="accent-[#2f6bff]" />
             {t("rc.deletedOnly")}
+          </label>
+          <label className="flex items-center gap-2 text-[13px] text-mute">
+            <input type="checkbox" checked={recycle} onChange={(e) => { setOffset(0); setRecycle(e.target.checked); }} className="accent-[#2f6bff]" />
+            {t("rc.recycleOnly")}
           </label>
           <span className="tabular ml-auto text-[13px] text-mute">
             {page ? t("rc.items", { n: number(page.total, lang) }) : "…"}

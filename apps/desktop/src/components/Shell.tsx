@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { call, inDesktop } from "../lib/api";
 import { useApp, type Page } from "../lib/app";
 import { useI18n, type Key } from "../i18n";
+import { TitleBar } from "./TitleBar";
 import { UpdateBar } from "./Updates";
 
 const groups: { title: Key; items: [Page, Key][] }[] = [
@@ -11,6 +12,7 @@ const groups: { title: Key; items: [Page, Key][] }[] = [
       ["dashboard", "nav.dashboard"],
       ["drives", "nav.drives"],
       ["recovery", "nav.recovery"],
+      ["recyclebin", "nav.recycle"],
       ["recovered", "nav.recovered"],
       ["history", "nav.history"],
     ],
@@ -47,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full">
       <nav aria-label="Main" className="flex w-[236px] shrink-0 flex-col bg-sunk">
-        <div className="flex items-center gap-3 px-5 pt-5 pb-7">
+        <div data-tauri-drag-region className="flex items-center gap-3 px-5 pt-5 pb-7">
           <img src="/logo.png" alt="" className="h-9 w-9" />
           <div className="leading-none">
             <div className="text-[14px] font-bold tracking-[0.06em] text-ink">ENYELL RECOVER</div>
@@ -108,9 +110,12 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </div>
       </nav>
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <UpdateBar />
-        <div className="mx-auto max-w-[1120px] px-12 pt-11 pb-16">{children}</div>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <TitleBar />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <UpdateBar />
+          <div className="mx-auto max-w-[1120px] px-12 pt-4 pb-16">{children}</div>
+        </div>
       </main>
     </div>
   );

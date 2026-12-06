@@ -12,7 +12,7 @@ describe("app shell without the engine", () => {
     render(<App lang="en" />);
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     const buttons = nav.getAllByRole("button").filter((b) => !b.textContent?.includes("Restart"));
-    expect(buttons.length).toBe(17);
+    expect(buttons.length).toBe(18);
     for (const b of buttons) {
       fireEvent.click(b);
       expect(b).toHaveAttribute("aria-current", "page");

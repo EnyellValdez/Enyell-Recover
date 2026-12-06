@@ -14,10 +14,15 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 - Brand: the ENYELL RECOVER logo (assets/brand) is the app, window and installer icon and appears in the sidebar and About. `scripts/make-brand-assets.ps1` rebuilds every derived image.
 - Installer: Spanish and English with a language picker, license page, installer art, per-machine install under Program Files, Start menu folder ENYELL STUDIOS; the executable is now `EnyellRecover.exe`.
 
+- Recycle Bin page: pick a drive and the app looks for the files emptied from its Recycle Bin and lists them under their original names; results can be filtered to "Recycle Bin only".
+- Own title bar: the Windows title bar is gone; minimize, maximize and close are drawn inside the app.
+- The installed app always runs as administrator (release builds carry a `requireAdministrator` manifest; development builds do not).
+
 ### Changed
 - Redesigned interface: warm neutrals on graphite, blue only for actions, cyan only for a scan in progress; content separated by space and rules instead of boxes; Chivo and Chivo Mono (mono only for measured values).
 
 ### Fixed
+- Deleted files whose data reads as zeros (erased by TRIM on SSDs, or wiped) were shown as Good; they are now marked Overwritten with a note, in the app and the CLI.
 - Files found in the Recycle Bin were listed under their `$R…` name; they now show their original name, extension and category.
 - The source link pointed to a repository that does not exist.
 

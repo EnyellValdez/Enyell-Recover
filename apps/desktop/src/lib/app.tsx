@@ -5,6 +5,7 @@ export type Page =
   | "dashboard"
   | "drives"
   | "recovery"
+  | "recyclebin"
   | "recovered"
   | "history"
   | "deep"
@@ -26,6 +27,8 @@ export interface RecoveryIntent {
   mode?: "quick" | "deep" | "carve";
   range?: [number, number];
   session?: number;
+  /** Look only for files emptied from the Recycle Bin of `source`. */
+  recycleBin?: boolean;
   nonce: number;
 }
 

@@ -223,6 +223,10 @@ pub struct ItemQuery {
     pub category: Option<String>,
     #[serde(default)]
     pub deleted_only: bool,
+    /// Only files that were in a Recycle Bin: their original path is known from the `$I`
+    /// record (it starts with a drive letter), or they still sit under `$Recycle.Bin`.
+    #[serde(default)]
+    pub recycle_bin_only: bool,
     /// `id` (default), `size`, `name` or `quality`.
     pub sort: Option<String>,
     pub limit: i64,
@@ -430,14 +434,20 @@ impl Store {
             Some("quality") => "quality",
             _ => "id",
         };
-        let filter = "session_id=?1 AND (path LIKE ?2 OR name LIKE ?2) AND (?3 = '' OR category = ?3) AND (?4 = 0 OR deleted = 1)";
+        let filter = "session_id=?1 AND (path LIKE ?2 OR name LIKE ?2) AND (?3 = '' OR category = ?3) AND (?4 = 0 OR deleted = 1) AND (?5 = 0 OR path GLOB '[A-Za-z]:*' OR path LIKE '/$Recycle.Bin/%')";
         let total: i64 = self.conn.query_row(
             &format!("SELECT COUNT(*) FROM found_items WHERE {filter}"),
-            params![q.session_id, pattern, cat, q.deleted_only],
+            params![
+                q.session_id,
+                pattern,
+                cat,
+                q.deleted_only,
+                q.recycle_bin_only
+            ],
             |r| r.get(0),
         )?;
         let mut st = self.conn.prepare(&format!(
-            "SELECT {ITEM_COLS} FROM found_items WHERE {filter} ORDER BY {order} LIMIT ?5 OFFSET ?6"
+            "SELECT {ITEM_COLS} FROM found_items WHERE {filter} ORDER BY {order} LIMIT ?6 OFFSET ?7"
         ))?;
         let rows = st
             .query_map(
@@ -446,6 +456,7 @@ impl Store {
                     pattern,
                     cat,
                     q.deleted_only,
+                    q.recycle_bin_only,
                     q.limit,
                     q.offset
                 ],
@@ -690,6 +701,38 @@ mod tests {
         drop(s);
         let s = Store::open(&path).unwrap(); // idempotent
         assert_eq!(s.plugin_enabled("x").unwrap(), Some(true));
+    }
+
+    #[test]
+    fn recycle_bin_filter_keeps_only_files_that_were_in_a_recycle_bin() {
+        let mut s = Store::in_memory().unwrap();
+        let id = s.create_session("C:", "volume", "quick", "{}").unwrap();
+        let at = |p: &str| FoundItem {
+            path: p.into(),
+            ..item("x.pdf")
+        };
+        s.add_items(
+            id,
+            &[
+                at(r"C:\Users\Ana\Documents\x.pdf"), // emptied bin, original path known
+                at("/$Recycle.Bin/S-1-5-21/$RAB12CD.pdf"), // still in the bin folder
+                at("/Users/Ana/Documents/x.pdf"),    // deleted without the bin
+                at("/$Orphans/x.pdf"),
+            ],
+        )
+        .unwrap();
+        let q = |only| ItemQuery {
+            session_id: id,
+            recycle_bin_only: only,
+            limit: 100,
+            ..Default::default()
+        };
+        assert_eq!(s.query_items(&q(false)).unwrap().1, 4);
+        let (rows, n) = s.query_items(&q(true)).unwrap();
+        assert_eq!(n, 2);
+        assert!(rows
+            .iter()
+            .all(|r| r.path.starts_with("C:") || r.path.starts_with("/$Recycle.Bin/")));
     }
 
     #[test]

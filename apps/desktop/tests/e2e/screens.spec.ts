@@ -78,6 +78,7 @@ const pages: [string, string][] = [
   ["dashboard", "Panel"],
   ["drives", "Unidades y dispositivos"],
   ["recovery", "Centro de recuperación"],
+  ["recyclebin", "Papelera de reciclaje"],
   ["deep", "Escaneo profundo"],
   ["carving", "Recuperación por firmas"],
   ["imaging", "Imagen de disco"],
