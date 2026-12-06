@@ -1,3 +1,5 @@
+<p align="center"><img src="apps/desktop/public/logo.png" width="140" alt="ENYELL RECOVER"></p>
+
 # ENYELL RECOVER 2026
 
 **Advanced Data Recovery Engine** · Data Recovery & Digital Forensics

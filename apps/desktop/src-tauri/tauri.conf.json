@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ENYELL RECOVER 2026",
+  "mainBinaryName": "EnyellRecover",
   "version": "0.9.0",
   "identifier": "com.enyellstudios.recover",
   "build": {
@@ -34,16 +35,33 @@
     "copyright": "Copyright 2026 Enyell Valdez / ENYELL STUDIOS. Apache-2.0.",
     "category": "Utility",
     "shortDescription": "Advanced data recovery for Windows",
-    "longDescription": "ENYELL RECOVER 2026 — open-source data recovery for Windows. Created by Enyell Valdez, developed by ENYELL STUDIOS.",
+    "longDescription": "ENYELL RECOVER 2026 is an open-source data recovery application for Windows 10 and 11. It reads drives without writing to them and recovers deleted files from NTFS, FAT and exFAT volumes, lost partitions and raw disk areas. Created by Enyell Valdez, developed by ENYELL STUDIOS.",
+    "homepage": "https://github.com/EnyellValdez/Enyell-Recover",
+    "licenseFile": "../../../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.icns",
       "icons/icon.ico"
     ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/nsis-header.bmp",
+        "sidebarImage": "installer/nsis-sidebar.bmp",
+        "installMode": "perMachine",
+        "languages": ["English", "Spanish"],
+        "displayLanguageSelector": true,
+        "startMenuFolder": "ENYELL STUDIOS"
+      },
+      "wix": {
+        "language": "en-US",
+        "bannerPath": "installer/wix-banner.bmp",
+        "dialogImagePath": "installer/wix-dialog.bmp"
       }
     },
     "createUpdaterArtifacts": true

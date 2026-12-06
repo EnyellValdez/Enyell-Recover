@@ -312,7 +312,7 @@ export function About() {
   return (
     <div className="max-w-[760px]">
       <div className="mb-10 flex items-center gap-5">
-        <img src="/logo.svg" alt="" className="h-14 w-14" />
+        <img src="/logo.png" alt="ENYELL RECOVER" className="h-24 w-24" />
         <div>
           <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.015em]">ENYELL RECOVER 2026</h1>
           <p className="mt-1 text-mute">{t("ab.lead")}</p>

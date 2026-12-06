@@ -48,7 +48,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex h-full">
       <nav aria-label="Main" className="flex w-[236px] shrink-0 flex-col bg-sunk">
         <div className="flex items-center gap-3 px-5 pt-5 pb-7">
-          <img src="/logo.svg" alt="" className="h-7 w-7" />
+          <img src="/logo.png" alt="" className="h-9 w-9" />
           <div className="leading-none">
             <div className="text-[14px] font-bold tracking-[0.06em] text-ink">ENYELL RECOVER</div>
             <div className="mt-1 font-mono text-[11px] text-faint">2026</div>

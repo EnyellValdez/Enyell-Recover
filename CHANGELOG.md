@@ -11,6 +11,9 @@ All notable changes to ENYELL RECOVER are documented here ([Keep a Changelog](ht
 - Recover from the history: every found item keeps where it lives on the source, so results of an earlier run can be previewed and recovered without scanning again. The source is reopened only if its size and first sector still match the scanned drive; otherwise the app asks for a new scan.
 - Recovery center: "New recovery" action on the results step; drives are drawn to scale with their volumes so the source is picked from the disk itself.
 
+- Brand: the ENYELL RECOVER logo (assets/brand) is the app, window and installer icon and appears in the sidebar and About. `scripts/make-brand-assets.ps1` rebuilds every derived image.
+- Installer: Spanish and English with a language picker, license page, installer art, per-machine install under Program Files, Start menu folder ENYELL STUDIOS; the executable is now `EnyellRecover.exe`.
+
 ### Changed
 - Redesigned interface: warm neutrals on graphite, blue only for actions, cyan only for a scan in progress; content separated by space and rules instead of boxes; Chivo and Chivo Mono (mono only for measured values).
 

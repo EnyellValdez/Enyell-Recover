@@ -59,3 +59,16 @@ The `Release` workflow (`.github/workflows/release.yml`) refuses a tag that does
 ### Test lab
 
 `lab\create-lab.ps1` (run in an elevated PowerShell) creates small VHD images formatted by Windows itself as NTFS, FAT32 and exFAT, writes known files, deletes some of them and records the expected result. `cargo test -p er-fs --test lab -- --nocapture` then checks the engines against them; without the images those tests are skipped.
+
+### Logo and installer art
+
+The logo lives in `assets/brand/enyell-recover-logo.png` (2048 × 2048, transparent). When it changes:
+
+```powershell
+cd apps\desktop
+npx tauri icon ..\..\assets\brand\enyell-recover-logo.png -o src-tauri\icons   # app and installer icons
+cd ..\..
+powershell -ExecutionPolicy Bypass -File scripts\make-brand-assets.ps1        # in-app logo and installer images
+```
+
+Delete the `android` and `ios` folders `tauri icon` creates; the app only ships for Windows.
